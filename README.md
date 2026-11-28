@@ -8,7 +8,7 @@
 
 <h2 align="center">Graph Machine Learning × Trustworthy AI<br>Backend Engineering × AI Agents</h2>
 
-<p align="center">Software Engineering Undergraduate</p>
+<p align="center">Software Engineering Undergraduate at Jilin University · Class of 2028 </p>
 
 <p align="center">
   <a href="mailto:1563686560@qq.com"><img src="image/badges/email.png" height="28" alt="Email 1563686560@qq.com"></a>
