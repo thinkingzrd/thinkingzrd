@@ -1,0 +1,45 @@
+name: Refresh Contribution Street
+
+on:
+  schedule:
+    - cron: '17 2 * * *' # 10:17 in Hong Kong
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: contribution-street
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Hong_Kong
+      ANIMATION: image/rainy-night-orange-tabby-contributions.webp
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Render from the public contribution calendar
+        run: |
+          python -m pip install 'Pillow==13.0.0'
+          python scripts/render_contribution_street.py
+
+      - name: Publish the updated animation
+        shell: bash
+        run: |
+          git add -- "$ANIMATION"
+          if git diff --cached --quiet -- "$ANIMATION"; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh contribution street animation'
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
