@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 
 IMAGE_DIR = Path(__file__).resolve().parents[1] / 'image'
@@ -24,6 +24,8 @@ WINDOW_COLORS = (
     ((255, 219, 141), (239, 155, 71)),
 )
 FADE_COLOR = (14, 20, 41)
+MONTH_AXIS_HEIGHT = 24
+MONTH_LABELS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 
 
 class ContributionCalendar(HTMLParser):
@@ -87,7 +89,21 @@ def draw_street(draw, weeks, time):
                 draw.line((x, y + 5, x + 10, y + 5), fill=colors[1])
 
 
-def render(weeks, output):
+def add_month_axis(street_size, first_day, as_of):
+    axis = Image.new('RGB', (street_size[0], street_size[1] + MONTH_AXIS_HEIGHT), FADE_COLOR)
+    draw = ImageDraw.Draw(axis)
+    font = ImageFont.load_default(size=14)
+    for offset in range((as_of - first_day).days + 1):
+        day = first_day + timedelta(days=offset)
+        if offset == 0 or day.day == 1:
+            left, _, _ = BUILDINGS[offset // 7]
+            x = left * 3 + 4
+            draw.line((x, street_size[1], x, street_size[1] + 4), fill='#697a99')
+            draw.text((x, street_size[1] + 6), MONTH_LABELS[day.month - 1], fill='#d0daed', font=font)
+    return axis
+
+
+def render(weeks, first_day, as_of, output):
     if output.suffix.lower() not in ('.gif', '.webp'):
         raise ValueError('Output filename must end in .gif or .webp')
     is_webp = output.suffix.lower() == '.webp'
@@ -95,6 +111,8 @@ def render(weeks, output):
     with Image.open(SOURCE) as source:
         grid_size = (source.width // 2, source.height // 2)
         assert grid_size == (900, 258)
+        axis = add_month_axis(grid_size, first_day, as_of)
+        output_size = (axis.width * 2, axis.height * 2)
         for index in range(source.n_frames):
             source.seek(index)
             delays.append(source.info['duration'])
@@ -108,9 +126,11 @@ def render(weeks, output):
             for left, right, _ in BUILDINGS:
                 bounds = (left * 3, 165, (right + 1) * 3, grid_size[1])
                 frame.paste(street.crop(bounds), bounds[:2])
+            frame_with_axis = axis.copy()
+            frame_with_axis.paste(frame)
             if not is_webp:
-                frame = frame.quantize(colors=160, dither=Image.Dither.NONE)
-            frames.append(frame.resize(source.size, Image.Resampling.NEAREST))
+                frame_with_axis = frame_with_axis.quantize(colors=160, dither=Image.Dither.NONE)
+            frames.append(frame_with_axis.resize(output_size, Image.Resampling.NEAREST))
     # A sibling file inherits the destination folder's Windows access rules.
     pending = output.with_name(f'.{output.name}.{uuid4().hex}.tmp')
     pending_file = pending.open('xb')
@@ -126,8 +146,8 @@ def render(weeks, output):
                 rendered.seek(index)
                 rendered.load()
                 duration += rendered.info['duration']
-            if rendered.size != (1800, 516) or rendered.info['loop'] != 0 or duration != 16000:
-                raise ValueError('Rendered animation must be 1800 × 516 and loop every 16 seconds')
+            if rendered.size != output_size or rendered.info['loop'] != 0 or duration != 16000:
+                raise ValueError(f'Rendered animation must be {output_size} and loop every 16 seconds')
         pending.replace(output)
     finally:
         pending.unlink(missing_ok=True)
@@ -150,7 +170,7 @@ def main():
         with urlopen(request, timeout=20) as response:
             html = response.read().decode('utf-8')
     start, weeks = contribution_weeks(html, args.as_of)
-    render(weeks, args.output)
+    render(weeks, start, args.as_of, args.output)
     active_days = [(start + timedelta(days=7 * week + weekday), level)
                    for week, levels in enumerate(weeks) for weekday, level in enumerate(levels) if level]
     print(f'{start} to {args.as_of}. Active days: {", ".join(f"{day} (level {level})" for day, level in active_days)}')
