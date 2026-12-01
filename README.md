@@ -25,7 +25,7 @@
   <img src="image/badges/langchain.png" height="27" alt="LangChain">
 </p>
 
-<h3 align="center">Contribution Street</h3>
+<h3 align="center">Contribution Street (past 6 weeks)</h3>
 
 <p align="center">
   <img src="image/rainy-night-orange-tabby-contributions.webp" width="900" alt="A pixel-art orange tabby walks across rooftops in the rain, lighting windows according to the last six weeks of GitHub activity">
