@@ -57,10 +57,11 @@ def contribution_weeks(html, as_of):
     weeks = []
     for week in range(len(BUILDINGS)):
         dates = [first_day + timedelta(days=7 * week + weekday) for weekday in range(7)]
-        missing = [day.isoformat() for day in dates if day <= as_of and day not in calendar.levels]
+        # The public calendar can still be on yesterday when Hong Kong has passed midnight.
+        missing = [day.isoformat() for day in dates if day < as_of and day not in calendar.levels]
         if missing:
             raise ValueError(f'GitHub calendar is missing dates: {", ".join(missing)}')
-        weeks.append([calendar.levels[day] if day <= as_of else None for day in dates])
+        weeks.append([calendar.levels.get(day) if day <= as_of else None for day in dates])
     return first_day, weeks
 
 
@@ -170,6 +171,8 @@ def main():
         with urlopen(request, timeout=20) as response:
             html = response.read().decode('utf-8')
     start, weeks = contribution_weeks(html, args.as_of)
+    if weeks[-1][(args.as_of - start).days % 7] is None:
+        print(f'GitHub calendar has not published {args.as_of} yet; its window stays dark.')
     render(weeks, start, args.as_of, args.output)
     active_days = [(start + timedelta(days=7 * week + weekday), level)
                    for week, levels in enumerate(weeks) for weekday, level in enumerate(levels) if level]
